@@ -53,7 +53,7 @@ dependencies {
     // Required for tracing information
     implementation 'org.springframework.boot:spring-boot-micrometer-tracing-brave'
     implementation 'io.micrometer:micrometer-tracing-bridge-brave'
-    runtimeOnly 'com.oracle.database.jdbc:ojdbc11'
+    runtimeOnly 'com.oracle.database.jdbc:ojdbc17'
 
     //Enable access token authentication
     implementation 'uk.gov.justice.service.laa:laa-spring-boot-starter-oauth2'
