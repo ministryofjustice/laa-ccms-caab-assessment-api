@@ -26,6 +26,11 @@ configurations.configureEach {
             details.useVersion '3.2.4'
             details.because 'Temporary override to remediate vulnerability'
         }
+        if (details.requested.group == 'org.glassfish.jaxb'
+                && details.requested.name in ['jaxb-core', 'jaxb-runtime', 'txw2']) {
+            details.useVersion '4.0.10'
+            details.because 'Remediate SNYK-JAVA-ORGGLASSFISHJAXB-20883142; keep JAXB modules aligned'
+        }
     }
 }
 
