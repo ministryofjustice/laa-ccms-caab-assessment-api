@@ -32,11 +32,13 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import uk.gov.laa.ccms.caab.assessment.entity.OpaAssessmentLog;
 import uk.gov.laa.ccms.caab.assessment.entity.OpaCheckpoint;
+import uk.gov.laa.ccms.caab.assessment.entity.OpaListEntity;
 import uk.gov.laa.ccms.caab.assessment.entity.OpaSession;
 import uk.gov.laa.ccms.caab.assessment.exception.ApplicationException;
 import uk.gov.laa.ccms.caab.assessment.mapper.AssessmentMapper;
 import uk.gov.laa.ccms.caab.assessment.model.AssessmentDetail;
 import uk.gov.laa.ccms.caab.assessment.model.AssessmentDetails;
+import uk.gov.laa.ccms.caab.assessment.model.AssessmentEntityTypeDetail;
 import uk.gov.laa.ccms.caab.assessment.model.PatchAssessmentDetail;
 import uk.gov.laa.ccms.caab.assessment.repository.OpaAssessmentLogRepository;
 import uk.gov.laa.ccms.caab.assessment.repository.OpaSessionRepository;
@@ -307,12 +309,13 @@ class AssessmentServiceTest {
     log.setOwnerId(PROVIDER_ID);
     OpaAssessmentLog otherFirmLog = new OpaAssessmentLog();
     otherFirmLog.setOwnerId(OTHER_PROVIDER_ID);
+    OpaAssessmentLog unownedLog = new OpaAssessmentLog();
     logsToDelete.add(log);
 
     when(assessmentMapper.toOpaSession(criteria)).thenReturn(session);
     when(opaSessionRepository.findAll(any(Specification.class))).thenReturn(sessionsToDelete);
     when(opaAssessmentLogRepository.findByTargetIdAndAssessment(session.getTargetId(), "MERITS"))
-        .thenReturn(List.of(log, otherFirmLog));
+        .thenReturn(List.of(log, otherFirmLog, unownedLog));
     doNothing().when(opaAssessmentLogRepository).deleteAll(logsToDelete);
     doNothing().when(opaSessionRepository).deleteAll(sessionsToDelete);
 
@@ -356,12 +359,15 @@ class AssessmentServiceTest {
     OpaSession session = new OpaSession();
     session.setAssessment("meritsAssessment");
     session.setTargetId("123");
+    session.setOwnerId(PROVIDER_ID);
     List<OpaSession> sessionsToDelete = List.of(session);
     OpaAssessmentLog log = new OpaAssessmentLog();
+    log.setOwnerId(PROVIDER_ID);
+    OpaAssessmentLog unownedLog = new OpaAssessmentLog();
     Set<OpaAssessmentLog> expectedLogs = Set.of(log);
 
     when(opaAssessmentLogRepository.findByTargetIdAndAssessment("123", "MERITS"))
-        .thenReturn(List.of(log));
+        .thenReturn(List.of(log, unownedLog));
 
     Set<OpaAssessmentLog> logsToDelete = assessmentService.collectLogsToDelete(sessionsToDelete);
 
@@ -594,6 +600,32 @@ class AssessmentServiceTest {
             () -> assessmentService.updateAssessment(assessmentId, null));
     assertEquals(HttpStatus.BAD_REQUEST, nullBody.getHttpStatus());
 
+    verify(opaSessionRepository, never()).save(any());
+  }
+
+  @Test
+  void updateAssessment_rejectsNestedIdFromAnotherAssessment() {
+    Long assessmentId = 1L;
+    OpaListEntity ownedListEntity = new OpaListEntity();
+    ownedListEntity.setId(27L);
+    OpaSession existingSession = new OpaSession();
+    existingSession.setId(assessmentId);
+    existingSession.setOwnerId(PROVIDER_ID);
+    existingSession.setOpaListEntities(List.of(ownedListEntity));
+    AssessmentDetail assessment =
+        new AssessmentDetail()
+            .id(assessmentId)
+            .providerId(PROVIDER_ID)
+            .entityTypes(List.of(new AssessmentEntityTypeDetail().id(33L)));
+    when(opaSessionRepository.findById(assessmentId)).thenReturn(Optional.of(existingSession));
+
+    ApplicationException thrown =
+        assertThrows(
+            ApplicationException.class,
+            () -> assessmentService.updateAssessment(assessmentId, assessment));
+
+    assertEquals(HttpStatus.FORBIDDEN, thrown.getHttpStatus());
+    verify(assessmentMapper, never()).toOpaSession(any());
     verify(opaSessionRepository, never()).save(any());
   }
 

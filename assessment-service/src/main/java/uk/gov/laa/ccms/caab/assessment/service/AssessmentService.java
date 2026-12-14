@@ -14,12 +14,22 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import uk.gov.laa.ccms.caab.assessment.constants.OpaAssessmentLogMap;
 import uk.gov.laa.ccms.caab.assessment.entity.OpaAssessmentLog;
+import uk.gov.laa.ccms.caab.assessment.entity.OpaAttribute;
 import uk.gov.laa.ccms.caab.assessment.entity.OpaCheckpoint;
+import uk.gov.laa.ccms.caab.assessment.entity.OpaEntity;
+import uk.gov.laa.ccms.caab.assessment.entity.OpaListEntity;
+import uk.gov.laa.ccms.caab.assessment.entity.OpaRelationship;
+import uk.gov.laa.ccms.caab.assessment.entity.OpaRelationshipTarget;
 import uk.gov.laa.ccms.caab.assessment.entity.OpaSession;
 import uk.gov.laa.ccms.caab.assessment.exception.ApplicationException;
 import uk.gov.laa.ccms.caab.assessment.mapper.AssessmentMapper;
+import uk.gov.laa.ccms.caab.assessment.model.AssessmentAttributeDetail;
 import uk.gov.laa.ccms.caab.assessment.model.AssessmentDetail;
 import uk.gov.laa.ccms.caab.assessment.model.AssessmentDetails;
+import uk.gov.laa.ccms.caab.assessment.model.AssessmentEntityDetail;
+import uk.gov.laa.ccms.caab.assessment.model.AssessmentEntityTypeDetail;
+import uk.gov.laa.ccms.caab.assessment.model.AssessmentRelationshipDetail;
+import uk.gov.laa.ccms.caab.assessment.model.AssessmentRelationshipTargetDetail;
 import uk.gov.laa.ccms.caab.assessment.model.PatchAssessmentDetail;
 import uk.gov.laa.ccms.caab.assessment.repository.OpaAssessmentLogRepository;
 import uk.gov.laa.ccms.caab.assessment.repository.OpaSessionRepository;
@@ -149,9 +159,9 @@ public class AssessmentService {
             opaAssessmentLogRepository.findByTargetIdAndAssessment(
                 session.getTargetId(), logAssessmentType);
         for (OpaAssessmentLog assessmentLog : assessmentLogs) {
-          if (session.getOwnerId() == null
-              || assessmentLog.getOwnerId() == null
-              || session.getOwnerId().trim().equals(assessmentLog.getOwnerId().trim())) {
+          if (session.getOwnerId() != null
+              && assessmentLog.getOwnerId() != null
+              && session.getOwnerId().trim().equals(assessmentLog.getOwnerId().trim())) {
             logsToDelete.add(assessmentLog);
           }
         }
@@ -267,6 +277,7 @@ public class AssessmentService {
       throw new ApplicationException(
           "Assessment id in body does not match path parameter", HttpStatus.BAD_REQUEST);
     }
+    verifyNestedRowOwnership(existingSession, assessment);
     assessment.setId(assessmentId);
     assessment.setProviderId(callerProviderId);
     OpaSession session = assessmentMapper.toOpaSession(assessment);
@@ -326,6 +337,87 @@ public class AssessmentService {
       final String ownerId, final String callerProviderId) {
     if (ownerId == null || !ownerId.trim().equals(callerProviderId)) {
       throw new ApplicationException("Access denied for assessment", HttpStatus.FORBIDDEN);
+    }
+  }
+
+  private static void verifyNestedRowOwnership(
+      final OpaSession existingSession, final AssessmentDetail assessment) {
+    Set<Long> listEntityIds = new HashSet<>();
+    Set<Long> entityIds = new HashSet<>();
+    Set<Long> attributeIds = new HashSet<>();
+    Set<Long> relationshipIds = new HashSet<>();
+    Set<Long> relationshipTargetIds = new HashSet<>();
+
+    for (OpaListEntity listEntity :
+        existingSession.getOpaListEntities() != null
+            ? existingSession.getOpaListEntities()
+            : List.<OpaListEntity>of()) {
+      addId(listEntityIds, listEntity.getId());
+      for (OpaEntity entity :
+          listEntity.getOpaEntities() != null
+              ? listEntity.getOpaEntities()
+              : List.<OpaEntity>of()) {
+        addId(entityIds, entity.getId());
+        for (OpaAttribute attribute :
+            entity.getOpaAttributes() != null
+                ? entity.getOpaAttributes()
+                : List.<OpaAttribute>of()) {
+          addId(attributeIds, attribute.getId());
+        }
+        for (OpaRelationship relationship :
+            entity.getRelations() != null ? entity.getRelations() : List.<OpaRelationship>of()) {
+          addId(relationshipIds, relationship.getId());
+          for (OpaRelationshipTarget target :
+              relationship.getRelationshipTargets() != null
+                  ? relationship.getRelationshipTargets()
+                  : Set.<OpaRelationshipTarget>of()) {
+            addId(relationshipTargetIds, target.getId());
+          }
+        }
+      }
+    }
+
+    for (AssessmentEntityTypeDetail listEntity :
+        assessment.getEntityTypes() != null
+            ? assessment.getEntityTypes()
+            : List.<AssessmentEntityTypeDetail>of()) {
+      verifyNestedId(listEntity.getId(), listEntityIds);
+      for (AssessmentEntityDetail entity :
+          listEntity.getEntities() != null
+              ? listEntity.getEntities()
+              : List.<AssessmentEntityDetail>of()) {
+        verifyNestedId(entity.getId(), entityIds);
+        for (AssessmentAttributeDetail attribute :
+            entity.getAttributes() != null
+                ? entity.getAttributes()
+                : List.<AssessmentAttributeDetail>of()) {
+          verifyNestedId(attribute.getId(), attributeIds);
+        }
+        for (AssessmentRelationshipDetail relationship :
+            entity.getRelations() != null
+                ? entity.getRelations()
+                : List.<AssessmentRelationshipDetail>of()) {
+          verifyNestedId(relationship.getId(), relationshipIds);
+          for (AssessmentRelationshipTargetDetail target :
+              relationship.getRelationshipTargets() != null
+                  ? relationship.getRelationshipTargets()
+                  : List.<AssessmentRelationshipTargetDetail>of()) {
+            verifyNestedId(target.getId(), relationshipTargetIds);
+          }
+        }
+      }
+    }
+  }
+
+  private static void addId(final Set<Long> ids, final Long id) {
+    if (id != null) {
+      ids.add(id);
+    }
+  }
+
+  private static void verifyNestedId(final Long id, final Set<Long> ownedIds) {
+    if (id != null && !ownedIds.contains(id)) {
+      throw new ApplicationException("Access denied for assessment child", HttpStatus.FORBIDDEN);
     }
   }
 

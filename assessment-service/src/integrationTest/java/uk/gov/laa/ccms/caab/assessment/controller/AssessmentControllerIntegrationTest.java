@@ -112,7 +112,7 @@ public class AssessmentControllerIntegrationTest extends OracleContainerIntegrat
             .status("status1");
 
     ResponseEntity<Void> response =
-        assessmentController.createAssessment(caabUserLoginId, assessment);
+        assessmentController.createAssessment(FIRM_A, caabUserLoginId, assessment);
 
     assertEquals(HttpStatus.CREATED, response.getStatusCode());
   }
@@ -121,7 +121,7 @@ public class AssessmentControllerIntegrationTest extends OracleContainerIntegrat
   @Sql(scripts = "/sql/assessments_insert.sql")
   public void testGetAssessment_expect200() {
     final Long id = 26L;
-    ResponseEntity<AssessmentDetail> response = assessmentController.getAssessment(id);
+    ResponseEntity<AssessmentDetail> response = assessmentController.getAssessment(FIRM_A, id);
     assertEquals(HttpStatus.OK, response.getStatusCode());
     assertNotNull(response.getBody());
     assertNotNull(response.getBody().getCheckpoint());
@@ -170,7 +170,8 @@ public class AssessmentControllerIntegrationTest extends OracleContainerIntegrat
     ProviderContext.setProviderId(callerProviderId);
 
     ResponseEntity<AssessmentDetails> response =
-        assessmentController.getAssessments(names, providerId, caseReferenceNumber, status);
+        assessmentController.getAssessments(
+            callerProviderId, names, providerId, caseReferenceNumber, status);
 
     assertEquals(HttpStatus.OK, response.getStatusCode());
     assertEquals(1, response.getBody().getContent().size());
@@ -200,7 +201,8 @@ public class AssessmentControllerIntegrationTest extends OracleContainerIntegrat
     ProviderContext.setProviderId(callerProviderId);
 
     ResponseEntity<AssessmentDetails> response =
-        assessmentController.getAssessments(names, providerId, caseReferenceNumber, status);
+        assessmentController.getAssessments(
+            callerProviderId, names, providerId, caseReferenceNumber, status);
 
     assertEquals(HttpStatus.OK, response.getStatusCode());
     assertEquals(0, response.getBody().getContent().size());
@@ -213,13 +215,14 @@ public class AssessmentControllerIntegrationTest extends OracleContainerIntegrat
     final String caseReferenceNumber = "1234567890";
 
     ResponseEntity<AssessmentDetails> beforeDeleteResponse =
-        assessmentController.getAssessments(null, null, null, null);
+        assessmentController.getAssessments(FIRM_A, null, null, null, null);
 
     ResponseEntity<Void> response =
-        assessmentController.deleteAssessments("test", FIRM_A, caseReferenceNumber, null, null);
+        assessmentController.deleteAssessments(
+            FIRM_A, "test", caseReferenceNumber, null, FIRM_A, null);
 
     ResponseEntity<AssessmentDetails> afterDeleteResponse =
-        assessmentController.getAssessments(null, null, null, null);
+        assessmentController.getAssessments(FIRM_A, null, null, null, null);
 
     assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
 
@@ -234,7 +237,8 @@ public class AssessmentControllerIntegrationTest extends OracleContainerIntegrat
   @Transactional
   public void testPatchAssessments_expect200_empty() {
     final Long id = 26L;
-    ResponseEntity<AssessmentDetail> beforePatchResponse = assessmentController.getAssessment(id);
+    ResponseEntity<AssessmentDetail> beforePatchResponse =
+        assessmentController.getAssessment(FIRM_A, id);
 
     PatchAssessmentDetail patch =
         new PatchAssessmentDetail()
@@ -242,9 +246,11 @@ public class AssessmentControllerIntegrationTest extends OracleContainerIntegrat
             .name("assessment2")
             .status("status2");
 
-    ResponseEntity<Void> response = assessmentController.patchAssessment(26L, "testUser", patch);
+    ResponseEntity<Void> response =
+        assessmentController.patchAssessment(FIRM_A, 26L, "testUser", patch);
 
-    ResponseEntity<AssessmentDetail> afterPatchResponse = assessmentController.getAssessment(id);
+    ResponseEntity<AssessmentDetail> afterPatchResponse =
+        assessmentController.getAssessment(FIRM_A, id);
 
     assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
     assertNotEquals(
@@ -267,10 +273,11 @@ public class AssessmentControllerIntegrationTest extends OracleContainerIntegrat
   public void testDeleteCheckpoint_returns204() {
     final Long id = 26L;
     ResponseEntity<Void> response =
-        assessmentController.deleteAssessmentCheckpoint(id, "testUser", null);
+        assessmentController.deleteAssessmentCheckpoint(FIRM_A, id, "testUser", null);
     assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
 
-    ResponseEntity<AssessmentDetail> assessmentResponse = assessmentController.getAssessment(id);
+    ResponseEntity<AssessmentDetail> assessmentResponse =
+        assessmentController.getAssessment(FIRM_A, id);
     assertNotNull(assessmentResponse.getBody());
     assertNull(assessmentResponse.getBody().getCheckpoint());
   }
@@ -284,15 +291,15 @@ public class AssessmentControllerIntegrationTest extends OracleContainerIntegrat
             Base64.getDecoder()
                 .decode(
                     assessmentController
-                        .getAssessment(id)
+                        .getAssessment(FIRM_A, id)
                         .getBody()
                         .getCheckpoint()
                         .getInterviewData()));
 
     ResponseEntity<Void> response =
-        assessmentController.deleteAssessmentCheckpoint(id, "testUser", checksum);
+        assessmentController.deleteAssessmentCheckpoint(FIRM_A, id, "testUser", checksum);
     assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
-    assertNull(assessmentController.getAssessment(id).getBody().getCheckpoint());
+    assertNull(assessmentController.getAssessment(FIRM_A, id).getBody().getCheckpoint());
   }
 
   @Test
@@ -305,10 +312,10 @@ public class AssessmentControllerIntegrationTest extends OracleContainerIntegrat
             ApplicationException.class,
             () ->
                 assessmentController.deleteAssessmentCheckpoint(
-                    id, "testUser", CheckpointChecksum.of(new byte[] {1, 2, 3})));
+                    FIRM_A, id, "testUser", CheckpointChecksum.of(new byte[] {1, 2, 3})));
 
     assertEquals(HttpStatus.PRECONDITION_FAILED, thrown.getHttpStatus());
-    assertNotNull(assessmentController.getAssessment(id).getBody().getCheckpoint());
+    assertNotNull(assessmentController.getAssessment(FIRM_A, id).getBody().getCheckpoint());
   }
 
   @Test
@@ -321,11 +328,11 @@ public class AssessmentControllerIntegrationTest extends OracleContainerIntegrat
     AssessmentDetail expected = buildAssessmentDetail();
 
     ResponseEntity<Void> response =
-        assessmentController.updateAssessment(assessmentId, caabUserLoginId, expected);
+        assessmentController.updateAssessment(FIRM_A, assessmentId, caabUserLoginId, expected);
     assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
 
     ResponseEntity<AssessmentDetail> updatedResponse =
-        assessmentController.getAssessment(expected.getId());
+        assessmentController.getAssessment(FIRM_A, expected.getId());
     assertEquals(HttpStatus.OK, updatedResponse.getStatusCode());
 
     AssessmentDetail actual = updatedResponse.getBody();
@@ -461,8 +468,9 @@ public class AssessmentControllerIntegrationTest extends OracleContainerIntegrat
     assertEquals(26L, details.getContent().getFirst().getId());
     assertEquals(FIRM_A, details.getContent().getFirst().getProviderId());
 
-    ProviderContext.setProviderId(FIRM_A);
-    assessmentService.deleteAssessments(new AssessmentDetail(), null);
+    HttpResponse<String> delete =
+        sendHttp("DELETE", "/assessments?case-reference-number=1234567890", FIRM_A, null);
+    assertEquals(204, delete.statusCode());
     assertEquals(3L, opaSessionRepository.count());
     assertTrue(opaSessionRepository.findById(32L).isPresent());
     assertTrue(opaSessionRepository.findById(38L).isPresent());
@@ -527,6 +535,21 @@ public class AssessmentControllerIntegrationTest extends OracleContainerIntegrat
                 .caseReferenceNumber("1234567890")
                 .status("TAMPERED"));
     assertEquals(403, sendHttp("PUT", "/assessments/26", FIRM_A, putMutatingProvider).statusCode());
+    String putForeignNestedId =
+        OBJECT_MAPPER.writeValueAsString(
+            new AssessmentDetail()
+                .id(26L)
+                .name("meansAssessment")
+                .providerId(FIRM_A)
+                .caseReferenceNumber("1234567890")
+                .status("status1")
+                .entityTypes(
+                    List.of(
+                        new AssessmentEntityTypeDetail()
+                            .id(33L)
+                            .name("entityType2")
+                            .entities(List.of()))));
+    assertEquals(403, sendHttp("PUT", "/assessments/26", FIRM_A, putForeignNestedId).statusCode());
 
     assertEquals(403, sendHttp("DELETE", "/assessments/32/checkpoint", FIRM_A, null).statusCode());
     assertEquals(
