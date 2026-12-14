@@ -252,7 +252,22 @@ class AssessmentControllerTest {
                 .header(ProviderContext.HEADER_NAME, PROVIDER_ID))
         .andExpect(status().isNoContent());
 
-    verify(assessmentService).deleteCheckpoint(assessmentId);
+    verify(assessmentService).deleteCheckpoint(assessmentId, null);
+  }
+
+  @Test
+  public void deleteAssessmentCheckpoint_passesTheIfMatchChecksumToTheService() throws Exception {
+    final Long assessmentId = 1L;
+
+    this.mockMvc
+        .perform(
+            delete("/assessments/{assessment-id}/checkpoint", assessmentId)
+                .header("caab-User-Login-Id", "TestUser")
+                .header(ProviderContext.HEADER_NAME, PROVIDER_ID)
+                .header("If-Match", "\"abc123\""))
+        .andExpect(status().isNoContent());
+
+    verify(assessmentService).deleteCheckpoint(assessmentId, "\"abc123\"");
   }
 
   @Test
@@ -261,7 +276,7 @@ class AssessmentControllerTest {
     Long assessmentId = 1L;
     doThrow(new ApplicationException("Access denied for assessment", HttpStatus.FORBIDDEN))
         .when(assessmentService)
-        .deleteCheckpoint(assessmentId);
+        .deleteCheckpoint(assessmentId, null);
 
     this.mockMvc
         .perform(

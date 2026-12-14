@@ -19,6 +19,7 @@ spring:
       minimum-idle: 5
       data-source-properties:
         oracle.jdbc.defaultConnectionValidation: LOCAL
+        oracle.net.ssl_version: "1.2+"
   jpa:
     database-platform: org.hibernate.dialect.OracleDialect
     hibernate:
