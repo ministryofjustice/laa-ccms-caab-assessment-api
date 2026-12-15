@@ -154,6 +154,9 @@ jobs:
           IMAGE: ${{ needs.ecr-publish-image.outputs.published_image_version }}
           EVENT_NAME: ${{ github.event_name }}
           SOURCE_REF: ${{ inputs.source_ref }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          SLOT: ${{ inputs.slot }}
+          TICKET: ${{ inputs.ticket }}
           BUILD_ID: ${{ inputs.build_id }}
         run: |
           echo "FEATURE_IMAGE_TAG=$IMAGE"
@@ -161,6 +164,22 @@ jobs:
           echo "## Feature slot image" >> "$GITHUB_STEP_SUMMARY"
           echo "\`$IMAGE\`" >> "$GITHUB_STEP_SUMMARY"
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            python3 - <<'PY'
+          import json
+          import os
+
+          metadata = {
+              "build_id": os.environ["BUILD_ID"],
+              "source_ref": os.environ["SOURCE_REF"],
+              "source_sha": os.environ["SOURCE_SHA"],
+              "slot": os.environ["SLOT"],
+              "ticket": os.environ["TICKET"].lower(),
+              "image_tag": os.environ["IMAGE"],
+          }
+          with open("metadata.json", "w", encoding="utf-8") as output:
+              json.dump(metadata, output, indent=2)
+              output.write("\n")
+          PY
             echo "- Source ref: \`$SOURCE_REF\`" >> "$GITHUB_STEP_SUMMARY"
             echo "- Build ID: \`$BUILD_ID\`" >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -168,7 +187,9 @@ jobs:
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
           name: feature-image
-          path: image-tag.txt
+          path: |
+            image-tag.txt
+            metadata.json
           if-no-files-found: error
 
   update-helm-chart:
