@@ -128,7 +128,7 @@ jobs:
       gh_token: ${{ secrets.GITHUB_TOKEN }}
 
   ecr-publish-image:
-    needs: [ build-and-publish-snapshot ]
+    needs: [ define-feature-version, build-and-publish-snapshot ]
     uses: ministryofjustice/laa-ccms-common-workflows/.github/workflows/ecr-publish-image.yml@v2
     permissions:
       actions: read
@@ -138,7 +138,7 @@ jobs:
     with:
       java_version: '25'
       java_distribution: 'corretto'
-      image_version: ${{ format('{0}-{1}', vars.IMAGE_PREFIX, needs.build-and-publish-snapshot.outputs.published_artifact_version) }}
+      image_version: ${{ format('{0}-{1}', vars.IMAGE_PREFIX, (github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'feature-dev/ccmsfeat') || startsWith(github.ref_name, 'feature-test/ccmsfeat')) && needs.define-feature-version.outputs.feature_version || needs.build-and-publish-snapshot.outputs.published_artifact_version) }}
       dockerfile_path: 'Dockerfile'
     secrets:
       gh_token: ${{ secrets.GITHUB_TOKEN }}
