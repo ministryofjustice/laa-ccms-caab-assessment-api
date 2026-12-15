@@ -27,10 +27,21 @@ jobs:
           prefix: 'feature-*/'
       - name: Get feature version
         id: get-feature-version
+        env:
+          FEATURE_REF: ${{ steps.get-feature-name.outputs.result }}
         run: |
           COMMIT_HASH=$(git rev-parse --short HEAD)
-          echo "feature_version=${{ steps.get-feature-name.outputs.result }}-${COMMIT_HASH}-SNAPSHOT" >> $GITHUB_OUTPUT
-          echo "Feature version: ${{ steps.get-feature-name.outputs.result }}-${COMMIT_HASH}-SNAPSHOT"
+          if [[ "$FEATURE_REF" =~ ^(ccmsfeat[1-6])/([A-Z][A-Z0-9]+-[1-9][0-9]*)$ ]]; then
+            TICKET="$(tr '[:upper:]' '[:lower:]' <<<"${BASH_REMATCH[2]}")"
+            FEATURE_NAME="${BASH_REMATCH[1]}-${TICKET}"
+          elif [[ "$FEATURE_REF" == ccmsfeat* ]]; then
+            echo "Invalid slot branch '$FEATURE_REF'; expected ccmsfeat1-ccmsfeat6/TICKET-123." >&2
+            exit 1
+          else
+            FEATURE_NAME="${FEATURE_REF//\//-}"
+          fi
+          echo "feature_version=${FEATURE_NAME}-${COMMIT_HASH}-SNAPSHOT" >> "$GITHUB_OUTPUT"
+          echo "Feature version: ${FEATURE_NAME}-${COMMIT_HASH}-SNAPSHOT"
 
   build-and-publish-snapshot:
     needs: [ define-feature-version ]
@@ -73,7 +84,21 @@ jobs:
       snyk_client_secret: ${{ secrets.SNYK_CLIENT_SECRET }}
       image_scan_slack_webhook_url: ${{ secrets.IMAGE_SCAN_SLACK_WEBHOOK_URL }}
 
+  record-slot-image:
+    if: ${{ startsWith(github.ref_name, 'feature-test/ccmsfeat') }}
+    needs: [ ecr-publish-image ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record exact feature-slot image
+        env:
+          IMAGE: ${{ needs.ecr-publish-image.outputs.published_image_version }}
+        run: |
+          echo "FEATURE_IMAGE_TAG=$IMAGE"
+          echo "## Feature slot image" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`$IMAGE\`" >> "$GITHUB_STEP_SUMMARY"
+
   update-helm-chart:
+    if: ${{ !startsWith(github.ref_name, 'feature-test/ccmsfeat') }}
     needs: [ ecr-publish-image ]
     uses: ministryofjustice/laa-ccms-common-workflows/.github/workflows/update-helm-chart.yml@v2
     with:
