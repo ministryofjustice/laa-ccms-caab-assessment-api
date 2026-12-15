@@ -55,9 +55,14 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' }}
         env:
           SOURCE_SHA: ${{ inputs.source_sha }}
+          GITHUB_SHA: ${{ github.sha }}
         run: |
           if [[ ! "$SOURCE_SHA" =~ ^[0-9A-Fa-f]{40}$ ]]; then
             echo "source_sha must be a full 40-character commit SHA." >&2
+            exit 1
+          fi
+          if [[ "${SOURCE_SHA,,}" != "${GITHUB_SHA,,}" ]]; then
+            echo "Dispatch github.sha $GITHUB_SHA does not match source_sha $SOURCE_SHA." >&2
             exit 1
           fi
           ACTUAL_SHA=$(git rev-parse HEAD)
@@ -173,7 +178,8 @@ jobs:
               "source_ref": os.environ["SOURCE_REF"],
               "source_sha": os.environ["SOURCE_SHA"],
               "slot": os.environ["SLOT"],
-              "ticket": os.environ["TICKET"].lower(),
+              "ticket": os.environ["TICKET"],
+              "ticket_normalized": os.environ["TICKET"].lower(),
               "image_tag": os.environ["IMAGE"],
           }
           with open("metadata.json", "w", encoding="utf-8") as output:
