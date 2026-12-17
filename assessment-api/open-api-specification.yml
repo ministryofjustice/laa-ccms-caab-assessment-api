@@ -10,6 +10,7 @@ paths:
       summary: 'get assessments'
       operationId: 'getAssessments'
       parameters:
+        - $ref: '#/components/parameters/requiredProviderId'
         - $ref: '#/components/parameters/assessmentType'
         - $ref: '#/components/parameters/providerId'
         - $ref: '#/components/parameters/caseReferenceNumber'
@@ -37,14 +38,10 @@ paths:
       summary: 'delete assessments'
       operationId: 'deleteAssessments'
       parameters:
+        - $ref: '#/components/parameters/requiredProviderId'
+        - $ref: '#/components/parameters/providerId'
         - $ref: '#/components/parameters/requiredUserLoginId'
         - $ref: '#/components/parameters/assessmentType'
-        - name: 'provider-id'
-          required: true
-          in: 'query'
-          schema:
-            type: 'string'
-            example: '1234567890'
         - name: 'case-reference-number'
           required: true
           in: 'query'
@@ -71,6 +68,7 @@ paths:
       summary: 'create an assessment'
       operationId: 'createAssessment'
       parameters:
+        - $ref: '#/components/parameters/requiredProviderId'
         - $ref: '#/components/parameters/requiredUserLoginId'
       requestBody:
         description: create an assessment
@@ -96,6 +94,7 @@ paths:
       summary: 'get assessment by id '
       operationId: 'getAssessment'
       parameters:
+        - $ref: '#/components/parameters/requiredProviderId'
         - $ref: '#/components/parameters/assessmentId'
       responses:
         '200':
@@ -120,6 +119,7 @@ paths:
       summary: 'update an existing assessment'
       operationId: 'updateAssessment'
       parameters:
+        - $ref: '#/components/parameters/requiredProviderId'
         - $ref: '#/components/parameters/assessmentId'
         - $ref: '#/components/parameters/requiredUserLoginId'
       requestBody:
@@ -151,6 +151,7 @@ paths:
             schema:
               $ref: '#/components/schemas/patchAssessmentDetail'
       parameters:
+        - $ref: '#/components/parameters/requiredProviderId'
         - $ref: '#/components/parameters/assessmentId'
         - $ref: '#/components/parameters/requiredUserLoginId'
       responses:
@@ -173,6 +174,7 @@ paths:
       summary: 'delete checkpoint from assessment'
       operationId: 'deleteAssessmentCheckpoint'
       parameters:
+        - $ref: '#/components/parameters/requiredProviderId'
         - $ref: '#/components/parameters/assessmentId'
         - $ref: '#/components/parameters/requiredUserLoginId'
         - name: 'If-Match'
@@ -238,6 +240,14 @@ components:
         schema:
           type: 'string'
           example: 'SOMEUSER@COMPANY.CO.UK'
+    requiredProviderId:
+        name: 'Caab-Provider-Id'
+        in: header
+        required: true
+        schema:
+          type: 'string'
+          pattern: '^[0-9]+$'
+          example: '1234567890'
     providerId:
         name: 'provider-id'
         in: 'query'

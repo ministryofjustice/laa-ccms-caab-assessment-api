@@ -22,6 +22,7 @@ import uk.gov.laa.ccms.caab.assessment.model.AssessmentEntityDetail;
 import uk.gov.laa.ccms.caab.assessment.model.AssessmentEntityTypeDetail;
 import uk.gov.laa.ccms.caab.assessment.model.AssessmentRelationshipDetail;
 import uk.gov.laa.ccms.caab.assessment.model.PatchAssessmentDetail;
+import uk.gov.laa.ccms.caab.assessment.security.ProviderContext;
 
 /** Mapper for mapping between assessment entities and models. */
 @Mapper(componentModel = "spring", uses = CommonMapper.class)
@@ -47,6 +48,14 @@ public interface AssessmentMapper {
   @AfterMapping
   default void afterToOpaSession(
       @MappingTarget OpaSession opaSession, AssessmentDetail assessmentDetail) {
+    if (assessmentDetail != null && assessmentDetail.getProviderId() != null) {
+      ProviderContext.normalizeProviderId(assessmentDetail.getProviderId())
+          .ifPresent(
+              canonicalProviderId -> {
+                assessmentDetail.setProviderId(canonicalProviderId);
+                opaSession.setOwnerId(canonicalProviderId);
+              });
+    }
     if (opaSession.getCheckpoint() != null) {
       opaSession.getCheckpoint().setId(opaSession.getId());
       opaSession.getCheckpoint().setOpaSession(opaSession);
@@ -103,6 +112,16 @@ public interface AssessmentMapper {
   @Mapping(target = "checkpoint", source = "checkpoint")
   AssessmentDetail toAssessmentDetail(OpaSession opaSession);
 
+  /** Canonicalizes the provider identifier after mapping an assessment response. */
+  @AfterMapping
+  default void afterToAssessmentDetail(
+      @MappingTarget AssessmentDetail assessmentDetail, OpaSession opaSession) {
+    if (assessmentDetail != null && opaSession != null) {
+      ProviderContext.normalizeProviderId(opaSession.getOwnerId())
+          .ifPresent(assessmentDetail::setProviderId);
+    }
+  }
+
   @InheritInverseConfiguration(name = "toOpaListEntity")
   AssessmentEntityTypeDetail toAssessmentEntityTypeDetail(OpaListEntity opaListEntity);
 
@@ -123,6 +142,20 @@ public interface AssessmentMapper {
   @Mapping(target = "checkpoint", ignore = true)
   @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
   void mapIntoOpaSession(@MappingTarget OpaSession opaSession, PatchAssessmentDetail patch);
+
+  /** Canonicalizes patch provider IDs before they are persisted as assessment owners. */
+  @AfterMapping
+  default void afterMapIntoOpaSession(
+      @MappingTarget OpaSession opaSession, PatchAssessmentDetail patch) {
+    if (patch != null && patch.getProviderId() != null) {
+      ProviderContext.normalizeProviderId(patch.getProviderId())
+          .ifPresent(
+              canonicalProviderId -> {
+                patch.setProviderId(canonicalProviderId);
+                opaSession.setOwnerId(canonicalProviderId);
+              });
+    }
+  }
 
   /**
    * Maps a list of {@link OpaSession} entities to an {@link AssessmentDetails} model.
