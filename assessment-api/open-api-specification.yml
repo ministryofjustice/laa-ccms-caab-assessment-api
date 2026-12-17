@@ -278,6 +278,7 @@ components:
             $ref: "#/components/schemas/assessmentDetail"
     assessmentDetail:
         type: 'object'
+        required: [provider_id]
         properties:
           id:
             type: 'integer'
