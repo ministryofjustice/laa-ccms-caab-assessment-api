@@ -83,6 +83,13 @@ class ProviderContextFilterTest {
   }
 
   @Test
+  void providerIdVariantsIncludeCanonicalAndLegacyZeroPaddedValues() {
+    assertTrue(ProviderContext.providerIdVariants("1001").contains("1001"));
+    assertTrue(ProviderContext.providerIdVariants("1001").contains("01001"));
+    assertTrue(ProviderContext.providerIdVariants("1001").contains("0001001"));
+  }
+
+  @Test
   void clearsProviderContextWhenFilterChainThrows() {
     MockHttpServletRequest request = new MockHttpServletRequest("GET", "/assessments");
     request.addHeader(ProviderContext.HEADER_NAME, "12345");

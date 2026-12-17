@@ -936,7 +936,7 @@ class AssessmentServiceTest {
     List<String> names = List.of("name1", "name2");
 
     Specification<OpaSession> specification =
-        assessmentService.buildQuerySpecification(example, names);
+        assessmentService.buildQuerySpecification(example, names, PROVIDER_ID);
 
     assertNotNull(specification);
   }

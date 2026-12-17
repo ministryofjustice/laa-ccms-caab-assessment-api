@@ -61,7 +61,8 @@ public class AssessmentService {
     }
 
     List<OpaSession> opaSessions =
-        opaSessionRepository.findAll(buildQuerySpecification(Example.of(example), names));
+        opaSessionRepository.findAll(
+            buildQuerySpecification(Example.of(example), names, callerProviderId));
 
     return assessmentMapper.toAssessmentDetails(opaSessions);
   }
@@ -130,7 +131,8 @@ public class AssessmentService {
     }
 
     List<OpaSession> sessionsToDelete =
-        opaSessionRepository.findAll(buildQuerySpecification(Example.of(example), names));
+        opaSessionRepository.findAll(
+            buildQuerySpecification(Example.of(example), names, callerProviderId));
 
     Set<OpaAssessmentLog> logsToDelete = collectLogsToDelete(sessionsToDelete);
 
@@ -439,7 +441,7 @@ public class AssessmentService {
    * @return the Specification object that constructs the predicate for querying.
    */
   protected Specification<OpaSession> buildQuerySpecification(
-      final Example<OpaSession> assessment, final List<String> names) {
+      final Example<OpaSession> assessment, final List<String> names, final String ownerId) {
     return (root, query, builder) -> {
       List<Predicate> predicates = new ArrayList<>();
 
@@ -447,8 +449,26 @@ public class AssessmentService {
         predicates.add(root.get("assessment").in(names));
       }
 
+      List<String> ownerIdVariants = ProviderContext.providerIdVariants(ownerId);
+      if (!ownerIdVariants.isEmpty()) {
+        predicates.add(root.get("ownerId").in(ownerIdVariants));
+      } else {
+        predicates.add(builder.disjunction());
+      }
+
+      OpaSession probe = assessment.getProbe();
+      OpaSession ownerlessProbe = new OpaSession();
+      ownerlessProbe.setId(probe.getId());
+      ownerlessProbe.setTargetId(probe.getTargetId());
+      ownerlessProbe.setAssessment(probe.getAssessment());
+      ownerlessProbe.setStatus(probe.getStatus());
+      ownerlessProbe.setOpaListEntities(probe.getOpaListEntities());
+      ownerlessProbe.setCheckpoint(probe.getCheckpoint());
+      ownerlessProbe.setAuditTrail(probe.getAuditTrail());
+
       Predicate examplePredicate =
-          QueryByExamplePredicateBuilder.getPredicate(root, builder, assessment);
+          QueryByExamplePredicateBuilder.getPredicate(
+              root, builder, Example.of(ownerlessProbe, assessment.getMatcher()));
 
       if (examplePredicate != null) {
         predicates.add(examplePredicate);

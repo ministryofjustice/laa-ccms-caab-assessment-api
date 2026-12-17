@@ -1,6 +1,8 @@
 package uk.gov.laa.ccms.caab.assessment.security;
 
 import java.math.BigInteger;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
@@ -47,6 +49,25 @@ public final class ProviderContext {
   /** Normalizes a provider identifier to its canonical positive decimal form. */
   public static Optional<String> normalizeProviderId(final String value) {
     return canonicalPositiveProviderId(value);
+  }
+
+  /**
+   * Returns the canonical provider identifier and legacy zero-padded representations that may exist
+   * in persisted data.
+   */
+  public static List<String> providerIdVariants(final String value) {
+    Optional<String> normalized = normalizeProviderId(value);
+    if (normalized.isEmpty()) {
+      return List.of();
+    }
+
+    String canonical = normalized.orElseThrow();
+    List<String> variants = new ArrayList<>();
+    variants.add(canonical);
+    for (int padding = 1; padding <= 19 - canonical.length(); padding++) {
+      variants.add("0".repeat(padding) + canonical);
+    }
+    return List.copyOf(variants);
   }
 
   /**
