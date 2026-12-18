@@ -14,6 +14,10 @@ configurations.configureEach {
             details.useVersion '1.6.5'
             details.because 'Remediate SNYK-JAVA-CHQOSLOGBACK-20824362; keep Logback modules aligned'
         }
+        if (details.requested.group == 'org.glassfish.jaxb') {
+            details.useVersion '4.0.10'
+            details.because 'Remediate XML External Entity (XXE) Injection (SNYK-JAVA-ORGGLASSFISHJAXB-20883142)'
+        }
         if (details.requested.group == 'com.fasterxml.jackson.core' && details.requested.name in ['jackson-core', 'jackson-databind']) {
             details.useVersion '2.23.1'
             details.because 'Temporary override to remediate vulnerability'

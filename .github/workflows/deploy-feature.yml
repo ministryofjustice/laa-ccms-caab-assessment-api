@@ -9,6 +9,35 @@ on:
     branches:
       - 'feature-dev/**'
       - 'feature-test/**'
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: 'Source branch or ref'
+        required: true
+        type: string
+      source_sha:
+        description: 'Full source commit SHA'
+        required: true
+        type: string
+      slot:
+        description: 'Feature slot'
+        required: true
+        type: choice
+        options:
+          - ccmsfeat1
+          - ccmsfeat2
+          - ccmsfeat3
+          - ccmsfeat4
+          - ccmsfeat5
+          - ccmsfeat6
+      ticket:
+        description: 'Ticket key'
+        required: true
+        type: string
+      build_id:
+        description: 'Build or release identifier'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -20,17 +49,64 @@ jobs:
       feature_version: ${{ steps.get-feature-version.outputs.feature_version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.source_sha || github.sha }}
+      - name: Verify dispatched source SHA
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          if [[ ! "$SOURCE_SHA" =~ ^[0-9A-Fa-f]{40}$ ]]; then
+            echo "source_sha must be a full 40-character commit SHA." >&2
+            exit 1
+          fi
+          if [[ "${SOURCE_SHA,,}" != "${GITHUB_SHA,,}" ]]; then
+            echo "Dispatch github.sha $GITHUB_SHA does not match source_sha $SOURCE_SHA." >&2
+            exit 1
+          fi
+          ACTUAL_SHA=$(git rev-parse HEAD)
+          if [[ "${SOURCE_SHA,,}" != "$ACTUAL_SHA" ]]; then
+            echo "Checked-out commit $ACTUAL_SHA does not match source_sha $SOURCE_SHA." >&2
+            exit 1
+          fi
       - uses: ministryofjustice/laa-ccms-common-workflows/.github/actions/remove-prefix@57f8d08c0cf807ea64fc121500669c4d3dada733 # v2.5.1
         id: get-feature-name
+        if: ${{ github.event_name != 'workflow_dispatch' }}
         with:
           string: ${{ github.ref_name }}
           prefix: 'feature-*/'
       - name: Get feature version
         id: get-feature-version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          FEATURE_REF: ${{ github.event_name != 'workflow_dispatch' && steps.get-feature-name.outputs.result || '' }}
+          SLOT: ${{ inputs.slot }}
+          TICKET_INPUT: ${{ inputs.ticket }}
         run: |
           COMMIT_HASH=$(git rev-parse --short HEAD)
-          echo "feature_version=${{ steps.get-feature-name.outputs.result }}-${COMMIT_HASH}-SNAPSHOT" >> $GITHUB_OUTPUT
-          echo "Feature version: ${{ steps.get-feature-name.outputs.result }}-${COMMIT_HASH}-SNAPSHOT"
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            if [[ ! "$SLOT" =~ ^ccmsfeat[1-6]$ ]]; then
+              echo "Invalid slot '$SLOT'; expected ccmsfeat1-ccmsfeat6." >&2
+              exit 1
+            fi
+            TICKET="$(tr '[:upper:]' '[:lower:]' <<<"$TICKET_INPUT")"
+            if [[ ! "$TICKET" =~ ^[a-z][a-z0-9]+-[1-9][0-9]*$ ]]; then
+              echo "Invalid ticket '$TICKET_INPUT'; expected a ticket key such as CCMS-123." >&2
+              exit 1
+            fi
+            FEATURE_NAME="${SLOT}-${TICKET}"
+          elif [[ "$FEATURE_REF" =~ ^(ccmsfeat[1-6])/([A-Z][A-Z0-9]+-[1-9][0-9]*)$ ]]; then
+            TICKET="$(tr '[:upper:]' '[:lower:]' <<<"${BASH_REMATCH[2]}")"
+            FEATURE_NAME="${BASH_REMATCH[1]}-${TICKET}"
+          elif [[ "$FEATURE_REF" == ccmsfeat* ]]; then
+            echo "Invalid slot branch '$FEATURE_REF'; expected ccmsfeat1-ccmsfeat6/TICKET-123." >&2
+            exit 1
+          else
+            FEATURE_NAME="${FEATURE_REF//\//-}"
+          fi
+          echo "feature_version=${FEATURE_NAME}-${COMMIT_HASH}-SNAPSHOT" >> "$GITHUB_OUTPUT"
+          echo "Feature version: ${FEATURE_NAME}-${COMMIT_HASH}-SNAPSHOT"
 
   build-and-publish-snapshot:
     needs: [ define-feature-version ]
@@ -52,7 +128,7 @@ jobs:
       gh_token: ${{ secrets.GITHUB_TOKEN }}
 
   ecr-publish-image:
-    needs: [ build-and-publish-snapshot ]
+    needs: [ define-feature-version, build-and-publish-snapshot ]
     uses: ministryofjustice/laa-ccms-common-workflows/.github/workflows/ecr-publish-image.yml@v2
     permissions:
       actions: read
@@ -62,7 +138,7 @@ jobs:
     with:
       java_version: '25'
       java_distribution: 'corretto'
-      image_version: ${{ format('{0}-{1}', vars.IMAGE_PREFIX, needs.build-and-publish-snapshot.outputs.published_artifact_version) }}
+      image_version: ${{ format('{0}-{1}', vars.IMAGE_PREFIX, (github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'feature-dev/ccmsfeat') || startsWith(github.ref_name, 'feature-test/ccmsfeat')) && needs.define-feature-version.outputs.feature_version || needs.build-and-publish-snapshot.outputs.published_artifact_version) }}
       dockerfile_path: 'Dockerfile'
     secrets:
       gh_token: ${{ secrets.GITHUB_TOKEN }}
@@ -73,7 +149,57 @@ jobs:
       snyk_client_secret: ${{ secrets.SNYK_CLIENT_SECRET }}
       image_scan_slack_webhook_url: ${{ secrets.IMAGE_SCAN_SLACK_WEBHOOK_URL }}
 
+  record-slot-image:
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'feature-test/ccmsfeat') }}
+    needs: [ ecr-publish-image ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record exact feature-slot image
+        env:
+          IMAGE: ${{ needs.ecr-publish-image.outputs.published_image_version }}
+          EVENT_NAME: ${{ github.event_name }}
+          SOURCE_REF: ${{ inputs.source_ref }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          SLOT: ${{ inputs.slot }}
+          TICKET: ${{ inputs.ticket }}
+          BUILD_ID: ${{ inputs.build_id }}
+        run: |
+          echo "FEATURE_IMAGE_TAG=$IMAGE"
+          printf '%s\n' "$IMAGE" > image-tag.txt
+          echo "## Feature slot image" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`$IMAGE\`" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            python3 - <<'PY'
+          import json
+          import os
+
+          metadata = {
+              "build_id": os.environ["BUILD_ID"],
+              "source_ref": os.environ["SOURCE_REF"],
+              "source_sha": os.environ["SOURCE_SHA"],
+              "slot": os.environ["SLOT"],
+              "ticket": os.environ["TICKET"],
+              "ticket_normalized": os.environ["TICKET"].lower(),
+              "image_tag": os.environ["IMAGE"],
+          }
+          with open("metadata.json", "w", encoding="utf-8") as output:
+              json.dump(metadata, output, indent=2)
+              output.write("\n")
+          PY
+            echo "- Source ref: \`$SOURCE_REF\`" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Build ID: \`$BUILD_ID\`" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload feature image artifact
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: feature-image
+          path: |
+            image-tag.txt
+            metadata.json
+          if-no-files-found: error
+
   update-helm-chart:
+    if: ${{ github.event_name != 'workflow_dispatch' && !startsWith(github.ref_name, 'feature-test/ccmsfeat') }}
     needs: [ ecr-publish-image ]
     uses: ministryofjustice/laa-ccms-common-workflows/.github/workflows/update-helm-chart.yml@v2
     with:
