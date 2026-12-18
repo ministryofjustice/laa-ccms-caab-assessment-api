@@ -19,6 +19,7 @@ import jakarta.servlet.FilterRegistration;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
@@ -87,6 +88,16 @@ class ProviderContextFilterTest {
     assertTrue(ProviderContext.providerIdVariants("1001").contains("1001"));
     assertTrue(ProviderContext.providerIdVariants("1001").contains("01001"));
     assertTrue(ProviderContext.providerIdVariants("1001").contains("0001001"));
+  }
+
+  @Test
+  void providerIdVariantsCoverEveryPaddingUpToOwnerColumnWidth() {
+    List<String> variants = ProviderContext.providerIdVariants("1001");
+
+    assertTrue(variants.contains("0".repeat(16) + "1001"));
+    assertTrue(variants.contains("0".repeat(251) + "1001"));
+    assertTrue(variants.stream().allMatch(v -> v.length() <= 255));
+    assertEquals(255 - 4 + 1, variants.size());
   }
 
   @Test

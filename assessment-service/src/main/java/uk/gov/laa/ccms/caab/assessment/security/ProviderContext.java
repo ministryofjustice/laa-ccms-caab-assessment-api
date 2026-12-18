@@ -13,6 +13,9 @@ public final class ProviderContext {
 
   public static final String HEADER_NAME = "Caab-Provider-Id";
 
+  /** Width of the {@code OWNER_ID} column, which bounds any legacy zero-padded owner value. */
+  private static final int OWNER_ID_COLUMN_LENGTH = 255;
+
   private static final Pattern POSITIVE_DECIMAL_PROVIDER_ID = Pattern.compile("[0-9]+");
 
   private static final ThreadLocal<String> CURRENT_PROVIDER_ID = new ThreadLocal<>();
@@ -53,7 +56,7 @@ public final class ProviderContext {
 
   /**
    * Returns the canonical provider identifier and legacy zero-padded representations that may exist
-   * in persisted data.
+   * in persisted data, up to the width of the owner column.
    */
   public static List<String> providerIdVariants(final String value) {
     Optional<String> normalized = normalizeProviderId(value);
@@ -64,7 +67,7 @@ public final class ProviderContext {
     String canonical = normalized.orElseThrow();
     List<String> variants = new ArrayList<>();
     variants.add(canonical);
-    for (int padding = 1; padding <= 19 - canonical.length(); padding++) {
+    for (int padding = 1; padding <= OWNER_ID_COLUMN_LENGTH - canonical.length(); padding++) {
       variants.add("0".repeat(padding) + canonical);
     }
     return List.copyOf(variants);

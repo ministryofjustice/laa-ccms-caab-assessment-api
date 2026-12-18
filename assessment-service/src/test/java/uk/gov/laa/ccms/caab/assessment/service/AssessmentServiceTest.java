@@ -113,7 +113,7 @@ class AssessmentServiceTest {
 
     assessmentService.getAssessments(criteria, names);
 
-    assertEquals(PROVIDER_ID, session.getOwnerId());
+    assertEquals(PROVIDER_ID, criteria.getProviderId());
     verify(assessmentMapper).toOpaSession(criteria);
     verify(opaSessionRepository).findAll(any(Specification.class));
     verify(assessmentMapper).toAssessmentDetails(List.of(session));
@@ -129,7 +129,6 @@ class AssessmentServiceTest {
 
     assessmentService.getAssessments(omittedCriteria, null);
     assertEquals(PROVIDER_ID, omittedCriteria.getProviderId());
-    assertEquals(PROVIDER_ID, session.getOwnerId());
 
     AssessmentDetail mismatchedCriteria = new AssessmentDetail().providerId(OTHER_PROVIDER_ID);
     ApplicationException ex =
@@ -150,7 +149,6 @@ class AssessmentServiceTest {
     assessmentService.getAssessments(equivalent, null);
 
     assertEquals(PROVIDER_ID, equivalent.getProviderId());
-    assertEquals(PROVIDER_ID, session.getOwnerId());
 
     ApplicationException mismatch =
         assertThrows(
@@ -173,7 +171,6 @@ class AssessmentServiceTest {
     assessmentService.getAssessments(criteria, null);
 
     assertEquals(canonical, criteria.getProviderId());
-    assertEquals(canonical, session.getOwnerId());
   }
 
   @ParameterizedTest

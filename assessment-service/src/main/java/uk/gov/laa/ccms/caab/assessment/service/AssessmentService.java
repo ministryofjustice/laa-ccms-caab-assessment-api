@@ -56,9 +56,6 @@ public class AssessmentService {
     String callerProviderId = ProviderContext.getRequiredProviderId();
     AssessmentDetail scopedCriteria = scopeCriteriaToCallerProvider(criteria, callerProviderId);
     OpaSession example = assessmentMapper.toOpaSession(scopedCriteria);
-    if (example != null) {
-      example.setOwnerId(callerProviderId);
-    }
 
     List<OpaSession> opaSessions =
         opaSessionRepository.findAll(
@@ -126,9 +123,6 @@ public class AssessmentService {
     AssessmentDetail scopedCriteria = scopeCriteriaToCallerProvider(criteria, callerProviderId);
 
     OpaSession example = assessmentMapper.toOpaSession(scopedCriteria);
-    if (example != null) {
-      example.setOwnerId(callerProviderId);
-    }
 
     List<OpaSession> sessionsToDelete =
         opaSessionRepository.findAll(
@@ -456,19 +450,14 @@ public class AssessmentService {
         predicates.add(builder.disjunction());
       }
 
-      OpaSession probe = assessment.getProbe();
-      OpaSession ownerlessProbe = new OpaSession();
-      ownerlessProbe.setId(probe.getId());
-      ownerlessProbe.setTargetId(probe.getTargetId());
-      ownerlessProbe.setAssessment(probe.getAssessment());
-      ownerlessProbe.setStatus(probe.getStatus());
-      ownerlessProbe.setOpaListEntities(probe.getOpaListEntities());
-      ownerlessProbe.setCheckpoint(probe.getCheckpoint());
-      ownerlessProbe.setAuditTrail(probe.getAuditTrail());
-
+      // Ownership is enforced above using the legacy-aware owner variants, so the probe's own
+      // owner (mapped from the criteria provider id) must not also be matched exactly.
       Predicate examplePredicate =
           QueryByExamplePredicateBuilder.getPredicate(
-              root, builder, Example.of(ownerlessProbe, assessment.getMatcher()));
+              root,
+              builder,
+              Example.of(
+                  assessment.getProbe(), assessment.getMatcher().withIgnorePaths("ownerId")));
 
       if (examplePredicate != null) {
         predicates.add(examplePredicate);
