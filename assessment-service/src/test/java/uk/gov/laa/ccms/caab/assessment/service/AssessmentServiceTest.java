@@ -9,10 +9,17 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Path;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.metamodel.EntityType;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -939,5 +946,53 @@ class AssessmentServiceTest {
         assessmentService.buildQuerySpecification(example, names, PROVIDER_ID);
 
     assertNotNull(specification);
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void buildQuerySpecificationMatchesLegacyZeroPaddedOwnerIds() {
+    Root<OpaSession> root = mock(Root.class);
+    EntityType<OpaSession> model = mock(EntityType.class);
+    when(model.getSingularAttributes()).thenReturn(Set.of());
+    when(root.getModel()).thenReturn(model);
+    CriteriaQuery<?> query = mock(CriteriaQuery.class);
+    CriteriaBuilder builder = mock(CriteriaBuilder.class);
+    Path<Object> ownerPath = mock(Path.class);
+    Predicate ownerPredicate = mock(Predicate.class);
+    Predicate combined = mock(Predicate.class);
+    when(root.get("ownerId")).thenReturn(ownerPath);
+    when(ownerPath.in(anyList())).thenReturn(ownerPredicate);
+    when(builder.and(any(Predicate[].class))).thenReturn(combined);
+
+    assessmentService
+        .buildQuerySpecification(Example.of(new OpaSession()), null, "1001")
+        .toPredicate(root, query, builder);
+
+    org.mockito.ArgumentCaptor<List<String>> variants =
+        org.mockito.ArgumentCaptor.forClass(List.class);
+    verify(ownerPath).in(variants.capture());
+    assertTrue(variants.getValue().containsAll(List.of("1001", "01001", "0001001")));
+    assertTrue(variants.getValue().stream().noneMatch(v -> v.equals("2001") || v.equals("02001")));
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void buildQuerySpecificationMatchesNothingWhenCallerProviderIsNotCanonical() {
+    Root<OpaSession> root = mock(Root.class);
+    EntityType<OpaSession> model = mock(EntityType.class);
+    when(model.getSingularAttributes()).thenReturn(Set.of());
+    when(root.getModel()).thenReturn(model);
+    CriteriaQuery<?> query = mock(CriteriaQuery.class);
+    CriteriaBuilder builder = mock(CriteriaBuilder.class);
+    Predicate none = mock(Predicate.class);
+    when(builder.disjunction()).thenReturn(none);
+    when(builder.and(any(Predicate[].class))).thenReturn(none);
+
+    assessmentService
+        .buildQuerySpecification(Example.of(new OpaSession()), null, "letters")
+        .toPredicate(root, query, builder);
+
+    verify(builder).disjunction();
+    verify(root, never()).get("ownerId");
   }
 }
