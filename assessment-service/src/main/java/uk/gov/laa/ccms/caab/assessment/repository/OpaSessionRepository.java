@@ -24,6 +24,13 @@ public interface OpaSessionRepository
     extends JpaRepository<OpaSession, Long>, JpaSpecificationExecutor<OpaSession> {
 
   /**
+   * Loads only the assessment owner so ownership can be checked without loading its checkpoint
+   * before acquiring the checkpoint row lock.
+   */
+  @Query("select session.ownerId from OpaSession session where session.id = :assessmentId")
+  Optional<String> findOwnerIdById(@Param("assessmentId") Long assessmentId);
+
+  /**
    * Loads an assessment's checkpoint and locks its row for the rest of the transaction, so a
    * checkpoint written meanwhile waits rather than being deleted unseen.
    *

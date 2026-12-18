@@ -129,6 +129,20 @@ class AssessmentMapperTest {
   }
 
   @Test
+  void testToOpaSessionCanonicalizesProviderId() {
+    AssessmentDetail detail =
+        new AssessmentDetail()
+            .providerId("001001")
+            .caseReferenceNumber("caseRefNumber")
+            .name("name");
+
+    OpaSession session = assessmentMapper.toOpaSession(detail);
+
+    assertEquals("1001", detail.getProviderId());
+    assertEquals("1001", session.getOwnerId());
+  }
+
+  @Test
   void testToOpaSessionWithNullDetail() {
     OpaSession session = assessmentMapper.toOpaSession(null);
     assertNull(session);
@@ -151,6 +165,16 @@ class AssessmentMapperTest {
     assertEquals("targetId", detail.getCaseReferenceNumber());
     assertEquals(1L, detail.getId());
     assertEquals("status", detail.getStatus());
+  }
+
+  @Test
+  void testToAssessmentDetailCanonicalizesProviderId() {
+    OpaSession session = new OpaSession();
+    session.setOwnerId("0001001");
+
+    AssessmentDetail detail = assessmentMapper.toAssessmentDetail(session);
+
+    assertEquals("1001", detail.getProviderId());
   }
 
   @Test
@@ -400,6 +424,17 @@ class AssessmentMapperTest {
     assertEquals("PartialCaseRef123", opaSession.getTargetId());
     assertNull(opaSession.getId());
     assertNull(opaSession.getStatus());
+  }
+
+  @Test
+  void mapIntoOpaSessionCanonicalizesProviderId() {
+    OpaSession opaSession = new OpaSession();
+    PatchAssessmentDetail patch = new PatchAssessmentDetail().providerId("0001001");
+
+    assessmentMapper.mapIntoOpaSession(opaSession, patch);
+
+    assertEquals("1001", patch.getProviderId());
+    assertEquals("1001", opaSession.getOwnerId());
   }
 
   @Test

@@ -15,16 +15,21 @@ configurations.configureEach {
             details.because 'Remediate SNYK-JAVA-CHQOSLOGBACK-20824362; keep Logback modules aligned'
         }
         if (details.requested.group == 'com.fasterxml.jackson.core' && details.requested.name in ['jackson-core', 'jackson-databind']) {
-            details.useVersion '2.22.4'
+            details.useVersion '2.23.1'
             details.because 'Temporary override to remediate vulnerability'
         }
         if (details.requested.group == 'com.fasterxml.jackson.core' && details.requested.name == 'jackson-annotations') {
-            details.useVersion '2.22'
+            details.useVersion '2.23'
             details.because 'Temporary override to remediate vulnerability'
         }
         if (details.requested.group == 'tools.jackson.core') {
-            details.useVersion '3.2.4'
+            details.useVersion '3.3.1'
             details.because 'Temporary override to remediate vulnerability'
+        }
+        if (details.requested.group == 'org.glassfish.jaxb'
+                && details.requested.name in ['jaxb-core', 'jaxb-runtime', 'txw2']) {
+            details.useVersion '4.0.10'
+            details.because 'Remediate SNYK-JAVA-ORGGLASSFISHJAXB-20883142; keep JAXB modules aligned'
         }
     }
 }
@@ -127,6 +132,7 @@ spotless {
  * Automatically installs the git pre-commit hook to run spotlessApply.
  */
 tasks.register('installGitHooks', Copy) {
+    onlyIf { rootProject.file('.git').isDirectory() }
     from "../scripts/pre-commit"
     into "${rootProject.rootDir}/.git/hooks"
 

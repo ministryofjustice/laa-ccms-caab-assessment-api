@@ -28,6 +28,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import uk.gov.laa.ccms.caab.assessment.OracleContainerIntegrationTest;
 import uk.gov.laa.ccms.caab.assessment.exception.ApplicationException;
+import uk.gov.laa.ccms.caab.assessment.security.ProviderContext;
 
 /** Overlaps a checkpoint rewrite with a conditional delete in separate Oracle transactions. */
 @Sql(executionPhase = BEFORE_TEST_CLASS, scripts = "/sql/assessment_tables_create_schema.sql")
@@ -77,7 +78,15 @@ class CheckpointDeleteConcurrencyIntegrationTest extends OracleContainerIntegrat
           rewriteHeld.await(BOUNDED_WAIT_SECONDS, SECONDS), "the rewrite never took its lock");
 
       final Future<?> delete =
-          executor.submit(() -> assessmentService.deleteCheckpoint(ASSESSMENT_ID, checksumAsRead));
+          executor.submit(
+              () -> {
+                try {
+                  ProviderContext.setProviderId("1001");
+                  assessmentService.deleteCheckpoint(ASSESSMENT_ID, checksumAsRead);
+                } finally {
+                  ProviderContext.clear();
+                }
+              });
 
       // The delete must wait for the rewrite rather than read the old committed checkpoint.
       assertThrows(TimeoutException.class, () -> delete.get(BLOCKED_DELETE_SECONDS, SECONDS));

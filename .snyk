@@ -1,6 +1,10 @@
 # Snyk (https://snyk.io) policy file, patches or ignores known vulnerabilities.
 version: v1.25.1
 ignore:
+  SNYK-ALPINE324-BUSYBOX-24543483:
+    - '*':
+        reason: "OS package vulnerability (busybox 1.37.0-r34, wget FTP resume overflow) in the Alpine base image; fixed in busybox 1.37.0-r35 but not controllable from this repo. No use of busybox wget by this service was identified in review; to be confirmed by the security owner. Accepted as risk pending a fixed base image."
+        expires: "2027-01-29T00:00:00Z"
   'SNYK-UBUNTU2404-ZLIB-19530295':
     - '*':
         reason: "OS package vulnerability in the Paketo buildpacks base image; not controllable from this repo (no builder/base-image pin available in this repo or laa-ccms-common-workflows). Accepted as risk pending a fix upstream."

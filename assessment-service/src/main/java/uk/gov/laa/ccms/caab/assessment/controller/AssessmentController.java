@@ -27,7 +27,8 @@ public class AssessmentController implements AssessmentsApi {
    * @return ResponseEntity containing the requested AssessmentDetail.
    */
   @Override
-  public ResponseEntity<AssessmentDetail> getAssessment(final Long assessmentId) {
+  public ResponseEntity<AssessmentDetail> getAssessment(
+      final String caabProviderId, final Long assessmentId) {
 
     return ResponseEntity.ok(assessmentService.getAssessment(assessmentId));
   }
@@ -43,6 +44,7 @@ public class AssessmentController implements AssessmentsApi {
    */
   @Override
   public ResponseEntity<AssessmentDetails> getAssessments(
+      final String caabProviderId,
       final List<String> name,
       final String providerId,
       final String caseReferenceNumber,
@@ -59,7 +61,9 @@ public class AssessmentController implements AssessmentsApi {
 
   @Override
   public ResponseEntity<Void> createAssessment(
-      final String caabUserLoginId, final AssessmentDetail assessment) {
+      final String caabProviderId,
+      final String caabUserLoginId,
+      final AssessmentDetail assessment) {
 
     Long assessmentId = assessmentService.createAssessment(assessment);
 
@@ -74,7 +78,10 @@ public class AssessmentController implements AssessmentsApi {
 
   @Override
   public ResponseEntity<Void> deleteAssessmentCheckpoint(
-      final Long assessmentId, final String caabUserLoginId, final String ifMatch) {
+      final String caabProviderId,
+      final Long assessmentId,
+      final String caabUserLoginId,
+      final String ifMatch) {
 
     assessmentService.deleteCheckpoint(assessmentId, ifMatch);
 
@@ -85,7 +92,6 @@ public class AssessmentController implements AssessmentsApi {
    * Deletes assessments based on given criteria and a list of names.
    *
    * @param caabUserLoginId the login ID of the CAAB user initiating the request.
-   * @param providerId the identifier of the provider.
    * @param caseReferenceNumber the reference number of the case.
    * @param name the list of names associated with the assessments.
    * @param status the status of the assessments to be deleted.
@@ -93,9 +99,10 @@ public class AssessmentController implements AssessmentsApi {
    */
   @Override
   public ResponseEntity<Void> deleteAssessments(
+      final String caabProviderId,
       final String caabUserLoginId,
-      final String providerId,
       final String caseReferenceNumber,
+      final String providerId,
       final List<String> name,
       final String status) {
 
@@ -120,7 +127,10 @@ public class AssessmentController implements AssessmentsApi {
    */
   @Override
   public ResponseEntity<Void> patchAssessment(
-      final Long assessmentId, final String caabUserLoginId, final PatchAssessmentDetail patch) {
+      final String caabProviderId,
+      final Long assessmentId,
+      final String caabUserLoginId,
+      final PatchAssessmentDetail patch) {
 
     assessmentService.patchAssessment(assessmentId, patch);
     return new ResponseEntity<>(HttpStatus.NO_CONTENT);
@@ -136,7 +146,10 @@ public class AssessmentController implements AssessmentsApi {
    */
   @Override
   public ResponseEntity<Void> updateAssessment(
-      final Long assessmentId, final String caabUserLoginId, final AssessmentDetail assessment) {
+      final String caabProviderId,
+      final Long assessmentId,
+      final String caabUserLoginId,
+      final AssessmentDetail assessment) {
 
     assessmentService.updateAssessment(assessmentId, assessment);
     return new ResponseEntity<>(HttpStatus.NO_CONTENT);
