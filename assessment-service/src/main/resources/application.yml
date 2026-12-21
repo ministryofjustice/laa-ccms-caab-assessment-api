@@ -41,6 +41,10 @@ laa:
     scopes-claim-path: scp
     authorized-roles: ${OAUTH2_ROLES}
     unprotected-uris: ${OAUTH2_UNPROTECTED_URIS}
+    security-events:
+      metrics:
+        enabled: true
+        name: pui.security.events
 
 management:
   endpoint:
