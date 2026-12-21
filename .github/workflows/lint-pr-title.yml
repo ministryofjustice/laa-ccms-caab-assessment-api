@@ -9,4 +9,4 @@ jobs:
   lint-pr-title:
     permissions:
       pull-requests: read
-    uses: ministryofjustice/laa-ccms-common-workflows/.github/workflows/lint-pr-title.yml@57f8d08c0cf807ea64fc121500669c4d3dada733 # v2.5.1
+    uses: ministryofjustice/laa-ccms-common-workflows/.github/workflows/lint-pr-title.yml@a742d25486fd05e44b7b13e879269ed2f05dcd9a # v2.6.0
